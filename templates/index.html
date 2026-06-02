@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Search Scraper</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: #f5f7fa;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header .logo {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1a73e8;
+    }
+    header .logo span { color: #ea4335; }
+    header .sub { font-size: 13px; color: #888; }
+
+    .container { max-width: 860px; margin: 48px auto; padding: 0 20px; }
+
+    .search-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 28px;
+    }
+    .search-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .search-card p { color: #666; font-size: 14px; margin-bottom: 24px; }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #1a73e8; }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.98); }
+
+    .btn-search { background: #1a73e8; color: white; }
+    .btn-search:hover { background: #1558b0; }
+    .btn-search:disabled { background: #aaa; cursor: not-allowed; }
+
+    .export-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .btn-export {
+      background: #f0f4ff;
+      color: #1a73e8;
+      border: 1px solid #c5d8ff;
+      font-size: 13px;
+      padding: 8px 18px;
+      border-radius: 6px;
+    }
+    .btn-export:hover { background: #dce8ff; }
+    .btn-export:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #888;
+      min-height: 18px;
+    }
+    .status.error { color: #d93025; }
+    .status.loading { color: #1a73e8; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #ccc;
+      border-top-color: #1a73e8;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULTS */
+    .results-header {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .results-header strong { color: #1a1a1a; }
+
+    .result-item {
+      background: #fff;
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+      border: 1px solid #f0f0f0;
+      transition: box-shadow 0.2s;
+    }
+    .result-item:hover { box-shadow: 0 3px 14px rgba(0,0,0,0.1); }
+
+    .result-pos {
+      display: inline-block;
+      width: 24px; height: 24px;
+      background: #1a73e8;
+      color: white;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 24px;
+      margin-right: 10px;
+      flex-shrink: 0;
+    }
+    .result-top { display: flex; align-items: center; margin-bottom: 4px; }
+    .result-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1a0dab;
+      text-decoration: none;
+    }
+    .result-title:hover { text-decoration: underline; }
+    .result-url { font-size: 12px; color: #188038; margin-bottom: 6px; margin-left: 34px; }
+    .result-snippet { font-size: 13.5px; color: #444; line-height: 1.55; margin-left: 34px; }
+
+    .empty { text-align: center; padding: 48px; color: #aaa; font-size: 15px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">G<span>oo</span>gle Scraper</div>
+  <div class="sub">organické výsledky · 1. strana · export JSON / CSV</div>
+</header>
+
+<div class="container">
+  <div class="search-card">
+    <h1>Vyhledávání Google</h1>
+    <p>Zadejte klíčové slovo a získejte organické výsledky z první strany Googlu.</p>
+
+    <div class="input-row">
+      <input type="text" id="queryInput" placeholder="Zadejte klíčové slovo..." autocomplete="off" />
+      <button class="btn-search" id="searchBtn" onclick="doSearch()">Hledat</button>
+    </div>
+
+    <div class="export-row">
+      <button class="btn-export" id="exportJson" onclick="doExport('json')" disabled>⬇ Uložit jako JSON</button>
+      <button class="btn-export" id="exportCsv" onclick="doExport('csv')" disabled>⬇ Uložit jako CSV</button>
+    </div>
+
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="resultsArea"></div>
+</div>
+
+<script>
+  let currentQuery = "";
+
+  const input = document.getElementById("queryInput");
+  input.addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+  function setStatus(msg, type = "") {
+    const el = document.getElementById("status");
+    el.className = "status " + type;
+    el.innerHTML = msg;
+  }
+
+  function setExportEnabled(enabled) {
+    document.getElementById("exportJson").disabled = !enabled;
+    document.getElementById("exportCsv").disabled = !enabled;
+  }
+
+  async function doSearch() {
+    const q = input.value.trim();
+    if (!q) { setStatus("Zadejte klíčové slovo.", "error"); return; }
+
+    currentQuery = q;
+    setExportEnabled(false);
+    document.getElementById("resultsArea").innerHTML = "";
+    document.getElementById("searchBtn").disabled = true;
+    setStatus('<span class="spinner"></span>Hledám na Googlu...', "loading");
+
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || "Chyba serveru");
+
+      renderResults(data);
+      setStatus(`Nalezeno <strong>${data.count}</strong> výsledků pro: <strong>${escHtml(q)}</strong>`);
+      setExportEnabled(true);
+    } catch (err) {
+      setStatus("Chyba: " + err.message, "error");
+    } finally {
+      document.getElementById("searchBtn").disabled = false;
+    }
+  }
+
+  function renderResults(data) {
+    const area = document.getElementById("resultsArea");
+    if (!data.results || data.results.length === 0) {
+      area.innerHTML = '<div class="empty">Žádné výsledky.</div>';
+      return;
+    }
+    area.innerHTML = `<div class="results-header">Výsledky pro: <strong>${escHtml(data.query)}</strong> — celkem ${data.count} organických výsledků</div>` +
+      data.results.map(r => `
+        <div class="result-item">
+          <div class="result-top">
+            <span class="result-pos">${r.position}</span>
+            <a class="result-title" href="${escHtml(r.url)}" target="_blank">${escHtml(r.title)}</a>
+          </div>
+          <div class="result-url">${escHtml(r.displayed_url)}</div>
+          <div class="result-snippet">${escHtml(r.snippet)}</div>
+        </div>`).join("");
+  }
+
+  function doExport(format) {
+    if (!currentQuery) return;
+    window.location.href = `/api/export?q=${encodeURIComponent(currentQuery)}&format=${format}`;
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

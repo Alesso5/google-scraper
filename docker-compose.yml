@@ -1,0 +1,11 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - SERPAPI_KEY=${SERPAPI_KEY:-6a4cc4610cdd81028d3a69e39b1fbb3f53c75c0ca2999611bb0a5f5a11cdd40c}
+      - FLASK_ENV=development
+    volumes:
+      - .:/app
+    command: flask run --host=0.0.0.0 --port=5000 --debug
